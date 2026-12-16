@@ -1,4 +1,5 @@
 import AppKit
+import MPMenuBarKit
 import CalendarStore
 import SwiftUI
 
@@ -9,7 +10,8 @@ struct CalendarMCPBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra {
+        // Hidden while another MP Consulting app shows the shared icon (see `MenuBarGroup`).
+        MenuBarExtra(isInserted: Binding(get: { !delegate.group.hidesOwnIcon }, set: { _ in })) {
             MenuContent(model: delegate.model)
         } label: {
             MenuBarLabel(model: delegate.model)
@@ -41,6 +43,15 @@ struct MenuBarLabel: View {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AgentModel(demo: CommandLine.arguments.contains("--demo"))
+    /// The shared menu bar icon of the MP Consulting apps; this app's panel opens under it while grouped.
+    lazy var group = MenuBarGroup(member: MenuBarMember(
+        id: Bundle.main.bundleIdentifier ?? "com.mpconsulting.AppleCalendarMCP",
+        name: "Apple Calendar MCP", symbol: "calendar", order: 20
+    )) { [weak self] anchor in
+        guard let self else { return }
+        groupPanel.show(MenuContent(model: model), below: anchor)
+    }
+    private let groupPanel = MenuBarPanel()
     private var approvalPanel: NSPanel?
     private var previewWindows: [NSWindow] = []
 
@@ -49,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.openApprovalWindow = { [weak self] in self?.showApprovals() }
         model.closeApprovalWindow = { [weak self] in self?.approvalPanel?.orderOut(nil) }
         model.start()
+        model.menuBarGroup = group
+        group.start()
+        syncGroup()
         if model.demo, let index = CommandLine.arguments.firstIndex(of: "--approval"), index + 1 < CommandLine.arguments.count,
             let count = Int(CommandLine.arguments[index + 1])
         {
@@ -67,6 +81,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         model.stopBridge()
+    }
+
+    /// Keeps this app's badge and what needs attention current in the shared menu.
+    private func syncGroup() {
+        withObservationTracking {
+            let attention = model.attention
+            group.update(
+                badge: model.pending.count,
+                problem: attention.count > 1 ? "\(attention.count) things need attention" : attention.first?.title)
+        } onChange: {
+            Task { @MainActor [weak self] in self?.syncGroup() }
+        }
     }
 
     /// A floating panel above other windows, so a request is never missed.
