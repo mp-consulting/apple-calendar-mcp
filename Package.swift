@@ -14,7 +14,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", exact: "0.12.1"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.16.1"),  // the SDK's own; for `Transport`
-        .package(url: "https://github.com/mp-consulting/menubar-kit.git", from: "0.3.0"),
+        .package(url: "https://github.com/mp-consulting/menubar-kit.git", from: "0.3.1"),
     ],
     targets: [
         // Calendar data: the models, EventKit, the in-memory store for tests, the bridge to the menu bar app,
