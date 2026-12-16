@@ -1,5 +1,5 @@
 {
-  "originHash" : "469064069810adf1350304afb9b1ce9d473829949d9128ae6a42b5acaf2e6780",
+  "originHash" : "4295e2155eb61c26e6b5f060a0372b4ffe9ec90abf8b257ad8eb39b18000800a",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mp-consulting/menubar-kit.git",
       "state" : {
-        "revision" : "5463337aa2192e73643aa85ea17910be4b62d7bc",
-        "version" : "0.3.1"
+        "revision" : "b6b5f1db0445ff53c419677b5b8177dc4348c14c",
+        "version" : "0.3.2"
       }
     },
     {
