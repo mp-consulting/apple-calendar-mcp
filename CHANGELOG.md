@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
 ### Added
 - The menu bar app shares one icon with the other MP Consulting menu bar apps while two or more are
   running ([menubar-kit](https://github.com/mp-consulting/menubar-kit)). Choosing Apple Calendar MCP there
@@ -155,7 +157,8 @@ The first release.
 - CI on every push and pull request; the release workflow (signed, notarized DMG and Claude extension, MCP
   registry).
 
-[Unreleased]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.2.1...v0.3.0
