@@ -51,9 +51,19 @@ jobs:
         run: docker build -t apple-calendar-mcp .
 
       - name: The server lists its tools
+        # The server stops when its input ends, answered or not: keep the input open until the answer is there.
         run: |
+          mkfifo input
+          docker run --rm -i apple-calendar-mcp < input > output &
+          exec 3> input
           printf '%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
             '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
-            | { cat; sleep 2; } | docker run --rm -i apple-calendar-mcp | grep -q '"name":"agenda"'
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' >&3
+          for _ in $(seq 60); do
+            if grep -q '"name":"agenda"' output; then exit 0; fi
+            sleep 1
+          done
+          echo "No tool list after a minute. The server's output:"
+          cat output
+          exit 1
