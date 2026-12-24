@@ -470,7 +470,8 @@ public final class RemoteServer: @unchecked Sendable {
             detail: "Approving sends the browser back to \(Self.shownDestination(authorization.redirectURI)).")
         let timeout = settings.current.approvalTimeout
         let askApproval = self.askApproval
-        Task.detached {
+        // Not a task: this blocks its thread until the user answers.
+        DispatchQueue.global(qos: .userInitiated).async {
             let status = (try? askApproval(approval, timeout)) ?? .denied
             let redirect: String? = switch status {
             case .approved: self.codeRedirect(authorization, readOnly: readOnly)

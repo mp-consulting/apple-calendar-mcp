@@ -282,7 +282,7 @@ public final class CalendarToolbox: @unchecked Sendable {
         let timeout = settings.current.approvalTimeout
         let decision: ApprovalDecision
         do {
-            decision = try await Task.detached { try self.approver(request, timeout) }.value
+            decision = try await BlockingWork.run { try self.approver(request, timeout) }
         } catch {
             throw ToolError("This needs your OK in the Apple Calendar MCP app, which could not be reached (\(error)). Nothing was changed.")
         }
@@ -392,7 +392,8 @@ public final class CalendarToolbox: @unchecked Sendable {
             parsed.now = now()
             if let timeZone = try parsed.timeZone("time_zone") { parsed.timeZone = timeZone }
             if definition.guardsChanges { try requireChanges() }
-            let reply = try await definition.run(parsed)
+            let ready = parsed
+            let reply = try await BlockingWork.run { try await definition.run(ready) }
             text = (isWrite ? reply.json.adding("server_version", .string(CalendarMCPVersion.build)) : reply.json).serialized()
             summary = reply.summary
             links = reply.event?.calendarLinks
