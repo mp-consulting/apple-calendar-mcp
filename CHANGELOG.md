@@ -8,13 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **macOS 15 or later is required** (it was macOS 14): the MCP Swift SDK 1.0 needs it. 0.5.1 is the last version for
+- **macOS 15 or later is required** (it was macOS 14): the MCP Swift SDK 1.0 needs it. 0.5.2 is the last version for
   macOS 14.
+
+## [0.5.2] - 2026-12-24
 
 ### Fixed
 
 - Several calls waiting at once, for a busy app or for your OK, no longer hold up the rest of the server, such as the
-  remote connection's sign-in pages.
+  remote connection's sign-in pages (on macOS 15 and later).
+- Updating from the app no longer installs a version that needs a newer macOS than this Mac has. The next version will
+  need macOS 15: on macOS 14, install this one first.
 
 ## [0.5.1] - 2026-12-24
 
@@ -181,7 +185,8 @@ The first release.
 - CI on every push and pull request; the release workflow (signed, notarized DMG and Claude extension, MCP
   registry).
 
-[Unreleased]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.4.0...v0.4.1
