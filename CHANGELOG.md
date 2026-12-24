@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Several calls waiting at once, for a busy app or for your OK, no longer hold up the rest of the server, such as the
+  remote connection's sign-in pages (on macOS 15 and later).
+
 ## [0.5.1] - 2026-12-24
 
 ### Fixed

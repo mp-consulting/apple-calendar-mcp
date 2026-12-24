@@ -186,7 +186,7 @@ final class CalendarResources: @unchecked Sendable {
     func changedSubscriptions() async -> [String] {
         let uris = lock.withLock { Array(subscribed.keys) }
         guard !uris.isEmpty else { return [] }
-        let count = try? toolbox.backend.changeCount()
+        let count = await BlockingWork.run { [toolbox] in try? toolbox.backend.changeCount() }
         let now = toolbox.now()
         let due = lock.withLock {
             let due = count == nil || count != seenChangeCount || !Calendar.current.isDate(lastLook, inSameDayAs: now)
