@@ -36,8 +36,9 @@ final class RemoteHost {
     @ObservationIgnored private var lastLaunch = Date.distantPast
     @ObservationIgnored private var lastSettings: (address: String, port: Int, listen: String)?
 
-    /// Brings the process in line with the settings; called when they change and every few seconds.
-    func apply(_ settings: Settings, serverPath: String) {
+    /// Brings the process in line with the settings; called when they change and every few seconds. The server reads
+    /// calendars through this app's bridge: `bridgeFailure` says why it could not, and then it does not run.
+    func apply(_ settings: Settings, serverPath: String, bridgeFailure: String?) {
         refreshApps()
         guard settings.remoteAccess else {
             stop()
@@ -47,6 +48,11 @@ final class RemoteHost {
         guard let address = RemoteServer.Address(settings.remoteAddress) else {
             stop()
             status = .needsAddress
+            return
+        }
+        if let bridgeFailure {
+            stop()
+            status = .failed(bridgeFailure)
             return
         }
         let wanted = (settings.remoteAddress, settings.remotePort, settings.remoteListen)
@@ -62,7 +68,7 @@ final class RemoteHost {
         process.executableURL = URL(filePath: serverPath)
         process.arguments = ["remote"]
         var environment = ProcessInfo.processInfo.environment
-        environment["APPLE_CALENDAR_MCP_REMOTE_CHILD"] = "1"
+        environment[LaunchContext.remoteChildKey] = "1"
         process.environment = environment
         let errors = Pipe()
         process.standardError = errors

@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Remote access could show no calendars and no events until the app was restarted, while local connections saw them
+  all. The remote server the app runs now reads through the app, as local servers do, instead of opening EventKit
+  itself ([#6](https://github.com/mp-consulting/apple-calendar-mcp/issues/6)).
+- When servers cannot reach the app (its socket did not open, or it was replaced or deleted while running), Settings
+  says why instead of showing remote access as running, and the app keeps trying to open its socket.
+- A change no longer fails after 30 seconds when the app is busy with a long query: it waits up to five minutes, and
+  if the app still does not answer, the error says that the change may have been made.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added

@@ -109,7 +109,7 @@ case nil, "serve":
 #if os(macOS)
 case "remote":
     // Started by the menu bar app: ends with it.
-    if ProcessInfo.processInfo.environment["APPLE_CALENDAR_MCP_REMOTE_CHILD"] != nil { watchParent() }
+    if LaunchContext.isStartedByApp { watchParent() }
     var current = settings.current
     var options = rest[...]
     while let option = options.popFirst() {

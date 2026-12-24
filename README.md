@@ -209,7 +209,7 @@ apple-calendar-mcp call <tool> '{"json": "arguments"}'                  run one 
 ## How it works
 
 ```text
-claude.ai ──HTTPS──▶ tunnel ──HTTP──▶ apple-calendar-mcp remote (OAuth, run by the app) ──▶ EventKit; approvals over the socket
+claude.ai ──HTTPS──▶ tunnel ──HTTP──▶ apple-calendar-mcp remote (OAuth, run by the app) ──socket──▶ Apple Calendar MCP.app ──▶ EventKit
 Claude ──MCP (stdio)──▶ apple-calendar-mcp ──socket (signatures checked)──▶ Apple Calendar MCP.app ──▶ EventKit ──▶ your accounts
                                                                             menu bar: approvals · activity · settings · Claude setup · updates
 ```

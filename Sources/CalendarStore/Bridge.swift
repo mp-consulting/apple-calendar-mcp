@@ -37,6 +37,16 @@ public struct PeerRequirement: Sendable, CustomStringConvertible {
             "This build is not signed with a certificate (ad-hoc), so it cannot talk to the Apple Calendar MCP app. "
                 + "Sign it with Scripts/create-signing-identity.sh and Scripts/build-app.sh.")
     }
+
+    /// Whether macOS can still verify this running process, as the other end of the bridge does. Not once its program
+    /// was deleted or replaced by another version; only starting it again helps. (Unsigned code never had a signature
+    /// to lose: `matchingSelf` reports that.)
+    public static func canStillVerifySelf() -> Bool {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return false }
+        let status = SecCodeCheckValidity(code, [], nil)
+        return status == errSecSuccess || status == errSecCSUnsigned
+    }
 }
 
 enum CodeSigning {
@@ -68,7 +78,7 @@ enum CodeSigning {
         if let path = Bundle.main.executablePath, !FileManager.default.fileExists(atPath: path) {
             return CalendarError(
                 "This server's program was moved, updated or deleted while it was running (\(path)). "
-                    + "Restart the MCP client (quit and reopen Claude) to start the installed version.")
+                    + "To start the installed version, quit and reopen Claude (or the Apple Calendar MCP app, for remote access).")
         }
         return CalendarError("Could not read this program's code signature.")
     }
@@ -113,6 +123,15 @@ enum BridgeRequest: Codable, Sendable {
     case createReminder(ReminderDraft)
     case updateReminder(String, ReminderChange)
     case deleteReminder(String)
+
+    /// Whether it changes a calendar or reminder list.
+    var isWrite: Bool {
+        switch self {
+        case .create, .update, .delete, .respond, .createReminder, .updateReminder, .deleteReminder: true
+        case .hello, .access, .calendars, .events, .event, .invitationCheck, .changeCount, .approve, .reminderAccess, .reminderLists,
+            .reminders, .reminder: false
+        }
+    }
 }
 
 /// The answer: the field matching the request, or `error`.
@@ -383,14 +402,22 @@ public final class BridgeClient: @unchecked Sendable {
     }
 
     /// One request and its answer, on the kept connection when it is still open, else a new one. `timeout` bounds the
-    /// wait for the answer. Concurrent requests each get their own connection.
-    func send(_ request: BridgeRequest, timeout: TimeInterval = 30) throws -> BridgeResponse {
+    /// wait for the answer; by default a change waits much longer than a read, because the app still makes it after we
+    /// give up (it may be waiting for another server's long query). Concurrent requests each get their own connection.
+    func send(_ request: BridgeRequest, timeout: TimeInterval? = nil) throws -> BridgeResponse {
+        let timeout = timeout ?? (request.isWrite ? 300 : 30)
         var connection = try takeIdle() ?? LineSocket(fd: try connectOrLaunch())
         var seconds = timeval(tv_sec: Int(timeout.rounded(.up)), tv_usec: 0)
         setsockopt(connection.fd, SOL_SOCKET, SO_RCVTIMEO, &seconds, socklen_t(MemoryLayout<timeval>.size))
-        guard connection.write(line: try BridgeCoding.encoder.encode(request)), let line = connection.readLine() else {
-            close(connection.fd)  // a late answer must not reach the next request
+        guard connection.write(line: try BridgeCoding.encoder.encode(request)) else {
+            close(connection.fd)
             throw CalendarError("The Apple Calendar MCP app stopped answering.")
+        }
+        guard let line = connection.readLine() else {
+            close(connection.fd)  // a late answer must not reach the next request
+            throw CalendarError(
+                "The Apple Calendar MCP app stopped answering."
+                    + (request.isWrite ? " The change may have been made all the same: look before trying again (undo_change does not know it)." : ""))
         }
         keep(connection)
         let response = try BridgeCoding.decoder.decode(BridgeResponse.self, from: line)

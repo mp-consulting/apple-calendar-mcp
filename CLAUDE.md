@@ -41,7 +41,8 @@ APPLE_CALENDAR_MCP_SUPPORT_DIR=/tmp/acm-demo "…/Apple Calendar MCP.app/Content
   socket never becomes a way around the permission. Do not add a "trust any process" switch outside tests, and do
   not use private APIs (responsibility disclaim) to get the permission into the server.
 - A server with Calendars access of its own (a terminal that has it) uses EventKit directly; approvals still go
-  through the app.
+  through the app. The remote server the app runs inherits the app's access but always uses the bridge: EventKit in
+  that process can stay empty until it restarts (issue #6).
 - Approvals travel over the bridge (no files, no Keychain key): deleting and changing events with other attendees
   ask first by default (`deletePolicy`, `sharedEventPolicy`).
 - EventKit cannot invite attendees. Say so in tools and skills; offer `open_in_calendar`, or an emailed invitation

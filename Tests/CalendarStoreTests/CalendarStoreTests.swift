@@ -364,6 +364,38 @@ func event(_ id: String, _ title: String, _ start: Date, minutes: Int = 60, cale
         if case .unavailable = BridgeBackend(client: client).access() {} else { Issue.record("expected unavailable") }
     }
 
+    @Test func anUnansweredChangeMayHaveBeenMade() throws {
+        // A socket that takes requests and never answers.
+        let url = socketURL()
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        defer {
+            close(fd)
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        }
+        var address = try LineSocket.address(url.path)
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        try #require(bound == 0 && listen(fd, 4) == 0)
+        let client = BridgeClient(socket: url, requirement: .anyProcessForTesting, launcher: nil)
+        func failure(_ request: BridgeRequest) -> String {
+            do {
+                _ = try client.send(request, timeout: 1)
+                return "answered"
+            } catch {
+                return String(describing: error)
+            }
+        }
+        #expect(failure(.delete(EventRef(eventID: "e"), .thisEvent)).contains("may have been made"))
+        let read = failure(.calendars)
+        #expect(read.contains("stopped answering") && !read.contains("may have been made"))
+    }
+
+    @Test func aRunningProgramCanVerifyItself() {
+        #expect(PeerRequirement.canStillVerifySelf())
+    }
+
     @Test func hostRefusesCodeThatIsNotOurs() throws {
         let url = socketURL()
         let backend = MemoryBackend(calendars: [work], calendar: paris)

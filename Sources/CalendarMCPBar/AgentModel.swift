@@ -26,8 +26,12 @@ final class AgentModel {
     /// Which waiting request the panel shows in full when several wait.
     var focusedApproval: UUID?
     var lastError: String?
-    /// Why servers cannot reach this app (unsigned build, socket error); nil when the bridge is up.
+    /// Why servers cannot reach this app, until the user dismisses it.
     var bridgeError: String?
+    /// The same, dismissed or not (unsigned build, socket error, app replaced); nil when the bridge is up.
+    private(set) var bridgeFailure: String? {
+        didSet { if bridgeFailure != oldValue { bridgeError = bridgeFailure } }
+    }
     var launchAtLogin = SMAppService.mainApp.status == .enabled
     var skillStates: [String: SkillInstaller.State] = [:]
     var selectedSkills = Set<String>()
@@ -135,12 +139,15 @@ final class AgentModel {
                 guard let self else { return }
                 if !self.demo {
                     self.refreshActivity()
-                    self.remote.apply(self.settings, serverPath: self.serverPath)
+                    self.remote.apply(self.settings, serverPath: self.serverPath, bridgeFailure: self.bridgeFailure)
                 }
                 if tick % 15 == 0 {
                     // Changes and the day turning are observed; only the permission is polled.
                     if self.backend.access() != self.access || self.backend.reminderAccess() != self.reminderAccess { self.refreshCalendar() }
-                    if !self.demo { self.refreshClientsInBackground() }
+                    if !self.demo {
+                        self.refreshClientsInBackground()
+                        await self.checkBridge()
+                    }
                     self.launchAtLogin = SMAppService.mainApp.status == .enabled
                 }
                 tick += 1
@@ -176,10 +183,17 @@ final class AgentModel {
             }
             try host.start()
             self.host = host
-            bridgeError = nil
+            bridgeFailure = nil
         } catch {
-            bridgeError = String(describing: error)
+            bridgeFailure = String(describing: error)
         }
+    }
+
+    /// Tries again when the bridge did not start, and notices when servers can no longer verify this app.
+    private func checkBridge() async {
+        guard host != nil else { return startBridge() }
+        let verifiable = await Task.detached { PeerRequirement.canStillVerifySelf() }.value
+        bridgeFailure = verifiable ? nil : "This app was moved, updated or deleted while it was running. Quit it and open it again."
     }
 
     func stopBridge() { host?.stop() }
@@ -428,7 +442,7 @@ final class AgentModel {
         do {
             try settings.save()
             if lastError?.hasPrefix("Could not save settings") == true { lastError = nil }
-            remote.apply(settings, serverPath: serverPath)
+            remote.apply(settings, serverPath: serverPath, bridgeFailure: bridgeFailure)
         } catch {
             lastError = "Could not save settings: \(error.localizedDescription)"
         }
