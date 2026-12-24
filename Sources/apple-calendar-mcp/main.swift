@@ -110,6 +110,7 @@ case nil, "serve":
 case "remote":
     // Started by the menu bar app: ends with it.
     if LaunchContext.isStartedByApp { watchParent() }
+    _ = try? PeerRequirement.matchingSelf()  // now, while the program on disk is the one running
     var current = settings.current
     var options = rest[...]
     while let option = options.popFirst() {

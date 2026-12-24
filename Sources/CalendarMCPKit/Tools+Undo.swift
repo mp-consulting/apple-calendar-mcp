@@ -110,8 +110,13 @@ extension CalendarToolbox {
         var done: [JSON] = []
         var failures: [JSON] = []
         var last: Undone?
+        var silent = false
         for step in steps {
             try Task.checkCancellation()
+            if silent {
+                failures.append(.obj([("title", .string(step.record.title)), ("error", .string("not tried: the app stopped answering"))]))
+                continue
+            }
             do {
                 let undone = try perform(step, journal: journal)
                 done.append(undone.item)
@@ -120,6 +125,7 @@ extension CalendarToolbox {
             } catch {
                 guard records.count > 1 else { throw error }
                 failures.append(.obj([("title", .string(step.record.title)), ("error", .string(String(describing: error)))]))
+                silent = (error as? CalendarError)?.isAppSilent == true
             }
         }
         if records.count == 1, let last { return last.single }

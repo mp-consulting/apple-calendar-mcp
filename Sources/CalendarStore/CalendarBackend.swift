@@ -31,7 +31,12 @@ public protocol CalendarBackend: Sendable {
 
 public struct CalendarError: Error, CustomStringConvertible, Sendable, Equatable {
     public var description: String
-    public init(_ description: String) { self.description = description }
+    /// The menu bar app does not answer: the next request would only wait for it again.
+    public var isAppSilent = false
+    public init(_ description: String, isAppSilent: Bool = false) {
+        self.description = description
+        self.isAppSilent = isAppSilent
+    }
 
     public static func notFound(_ ref: EventRef) -> CalendarError {
         CalendarError("No event with id \(ref.string). It may have been deleted, or its id changed; search for it again.")

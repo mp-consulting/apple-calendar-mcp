@@ -189,11 +189,25 @@ final class AgentModel {
         }
     }
 
-    /// Tries again when the bridge did not start, and notices when servers can no longer verify this app.
+    /// Opens the bridge again when it did not start or its socket went away, and notices when servers can no longer
+    /// verify this app or reach another copy of it.
     private func checkBridge() async {
-        guard host != nil else { return startBridge() }
-        let verifiable = await Task.detached { PeerRequirement.canStillVerifySelf() }.value
-        bridgeFailure = verifiable ? nil : "This app was moved, updated or deleted while it was running. Quit it and open it again."
+        guard await Task.detached(operation: { PeerRequirement.canStillVerifySelf() }).value else {
+            bridgeFailure = "This app was moved, updated or deleted while it was running. Quit it and open it again."
+            return
+        }
+        guard let host else { return startBridge() }
+        switch host.reach() {
+        case .reachable: bridgeFailure = nil
+        case .takenOver: bridgeFailure = "Another copy of this app is answering servers. Quit one of them."
+        case .lost:
+            do {
+                try host.restart()
+                bridgeFailure = nil
+            } catch {
+                bridgeFailure = String(describing: error)
+            }
+        }
     }
 
     func stopBridge() { host?.stop() }

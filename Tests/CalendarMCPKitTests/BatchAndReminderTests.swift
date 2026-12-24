@@ -22,6 +22,36 @@ import Testing
         #expect(await harness.failure("undo_change", ["change_id": .string(undoID)]).contains("already undone"))
     }
 
+    private func added(_ harness: Harness, _ title: String, _ group: UUID) throws -> (Event, ChangeRecord) {
+        let event = try harness.backend.create(EventDraft(title: title, start: day(26), end: day(26).addingTimeInterval(3600)))
+        return (event, ChangeRecord(tool: "create_events", kind: .created, before: nil, after: event, group: group))
+    }
+
+    @Test func aBatchStopsWhenTheAppStopsAnswering() throws {
+        let harness = try Harness()
+        var tried: [String] = []
+        let applied = try harness.toolbox.applyEach(["A", "B", "C", "D"], label: { [("title", .string($0))] }) { title, group in
+            tried.append(title)
+            if title == "B" { throw CalendarError("silent", isAppSilent: true) }
+            return try self.added(harness, title, group)
+        }
+        #expect(tried == ["A", "B"])
+        #expect(applied.done.map(\.title) == ["A"] && applied.failures.count == 3)
+    }
+
+    @Test func aCancelledBatchKeepsItsUndo() async throws {
+        let harness = try Harness()
+        let before = harness.toolbox.journal?.records().count ?? 0
+        let batch = Task {
+            _ = try harness.toolbox.applyEach(["A", "B"], label: { [("title", .string($0))] }) { title, group in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return try self.added(harness, title, group)
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await batch.value }
+        #expect(harness.toolbox.journal?.records().count == before + 1)
+    }
+
     @Test func oneBadItemAddsNothing() async throws {
         let harness = try Harness()
         let error = await harness.failure("create_events", ["events": [

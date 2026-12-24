@@ -303,23 +303,30 @@ public final class CalendarToolbox: @unchecked Sendable {
         let group = UUID()
     }
 
-    /// Runs `body` on each item, between checks for cancellation, and journals what changed as one group. A failure
-    /// is listed (named by `label`) and the next item goes on.
+    /// Runs `body` on each item, between checks for cancellation, and journals what changed as one group, also when
+    /// cancelled midway. A failure is listed (named by `label`) and the next item goes on, unless the app stopped
+    /// answering: then the rest is listed as not tried.
     func applyEach<Item, T>(
         _ items: [Item], label: (Item) -> [(String, JSON?)], _ body: (Item, UUID) throws -> (T, ChangeRecord)
     ) throws -> Applied<T> {
         var applied = Applied<T>()
+        defer { record(applied.records) }
+        var silent = false
         for item in items {
             try Task.checkCancellation()
+            if silent {
+                applied.failures.append(.obj(label(item) + [("error", .string("not tried: the app stopped answering"))]))
+                continue
+            }
             do {
                 let (done, record) = try body(item, applied.group)
                 applied.done.append(done)
                 applied.records.append(record)
             } catch {
                 applied.failures.append(.obj(label(item) + [("error", .string(String(describing: error)))]))
+                silent = (error as? CalendarError)?.isAppSilent == true
             }
         }
-        record(applied.records)
         return applied
     }
 

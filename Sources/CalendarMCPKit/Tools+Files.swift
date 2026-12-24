@@ -62,6 +62,8 @@ extension CalendarToolbox {
             var created: [Event] = []
             var skipped: [JSON] = []
             var records: [ChangeRecord] = []
+            // Also when cancelled, or refused by the calendar, midway.
+            defer { self.record(records) }
             // UIDs already in any calendar, from one query around all the items.
             let dated = items.filter { $0.uid != nil }
             let known: Set<String> = dated.isEmpty ? [] : Set(try self.backend.events(
@@ -81,7 +83,6 @@ extension CalendarToolbox {
                 created.append(event)
                 records.append(ChangeRecord(tool: "import_ics", kind: .created, before: nil, after: event))
             }
-            self.record(records)
             return ToolReply(
                 json: .obj([
                     ("created", .array(created.map(Render.event))), ("skipped", skipped.isEmpty ? nil : .array(skipped)),

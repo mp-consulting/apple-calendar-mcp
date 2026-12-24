@@ -24,7 +24,16 @@ public struct PeerRequirement: Sendable, CustomStringConvertible {
     /// Code signed the way this process is: by the same team (Developer ID or Apple Development), else by the same
     /// certificate (the local signing identity of development builds), with one of `identifiers`. Ad-hoc signed or
     /// unsigned code has no stable identity: such builds cannot use the bridge.
-    public static func matchingSelf() throws -> PeerRequirement {
+    ///
+    /// Read once: the signature comes from the file on disk, which may since have been replaced by code of another
+    /// signer. The app and its remote server read it as they start.
+    public static func matchingSelf() throws -> PeerRequirement { try own.get() }
+
+    private static let own: Result<PeerRequirement, CalendarError> = {
+        do { return .success(try readOwn()) } catch { return .failure(error as? CalendarError ?? CalendarError(String(describing: error))) }
+    }()
+
+    private static func readOwn() throws -> PeerRequirement {
         let names = "(" + identifiers.map { "identifier \"\($0)\"" }.joined(separator: " or ") + ")"
         let info = try CodeSigning.ownInfo()
         if let team = info.team {
@@ -250,6 +259,8 @@ public final class BridgeHost: @unchecked Sendable {
     private let info: BridgeInfo
     private let lock = NSLock()
     private var listener: Int32 = -1
+    /// The socket file this host made, to tell it from one another copy of the app put in its place.
+    private var file: FileID?
     /// Connections turned away because the code at the other end was not ours (shown by `doctor` and the app).
     public private(set) var refusedPeers = 0
     /// Connections served (a server keeps one open between requests).
@@ -267,10 +278,10 @@ public final class BridgeHost: @unchecked Sendable {
         let folder = socket.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         chmod(folder.path, 0o700)
+        var address = try LineSocket.address(socket.path)
         unlink(socket.path)
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw CalendarError("Could not create the bridge socket (errno \(errno)).") }
-        var address = try LineSocket.address(socket.path)
         // Owner-only from the start: no window in which another user could connect.
         let previous = umask(0o077)
         let bound = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
@@ -279,7 +290,11 @@ public final class BridgeHost: @unchecked Sendable {
             close(fd)
             throw CalendarError("Could not listen on \(socket.path) (errno \(errno)).")
         }
-        lock.withLock { listener = fd }
+        let made = FileID(socket.path)
+        lock.withLock {
+            listener = fd
+            file = made
+        }
         let thread = Thread { [weak self] in self?.acceptLoop(fd) }
         thread.name = "apple-calendar-mcp bridge"
         thread.qualityOfService = .userInitiated
@@ -287,14 +302,54 @@ public final class BridgeHost: @unchecked Sendable {
     }
 
     public func stop() {
-        let fd = lock.withLock {
-            defer { listener = -1 }
-            return listener
+        let (fd, made) = lock.withLock {
+            defer {
+                listener = -1
+                file = nil
+            }
+            return (listener, file)
         }
         guard fd >= 0 else { return }
+        // Not the socket of another copy of the app that took over.
+        if made != nil, FileID(socket.path) == made { unlink(socket.path) }
         shutdown(fd, SHUT_RDWR)
         close(fd)
-        unlink(socket.path)
+    }
+
+    public enum Reach: Equatable, Sendable {
+        case reachable
+        /// Nobody answers on the socket: its file was removed. `restart` makes it again.
+        case lost
+        /// Another process answers there, such as a second copy of the app.
+        case takenOver
+    }
+
+    /// Whether servers still find this host at the socket's path.
+    public func reach() -> Reach {
+        if let made = lock.withLock({ file }), FileID(socket.path) == made { return .reachable }
+        guard var address = try? LineSocket.address(socket.path) else { return .lost }
+        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return .lost }
+        defer { close(fd) }
+        let result = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
+        return result == 0 ? .takenOver : .lost
+    }
+
+    public func restart() throws {
+        stop()
+        try start()
+    }
+
+    private struct FileID: Equatable {
+        var device: dev_t
+        var inode: ino_t
+
+        init?(_ path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+        }
     }
 
     private func acceptLoop(_ fd: Int32) {
@@ -402,22 +457,22 @@ public final class BridgeClient: @unchecked Sendable {
     }
 
     /// One request and its answer, on the kept connection when it is still open, else a new one. `timeout` bounds the
-    /// wait for the answer; by default a change waits much longer than a read, because the app still makes it after we
-    /// give up (it may be waiting for another server's long query). Concurrent requests each get their own connection.
-    func send(_ request: BridgeRequest, timeout: TimeInterval? = nil) throws -> BridgeResponse {
-        let timeout = timeout ?? (request.isWrite ? 300 : 30)
+    /// wait for the answer (the app may be busy with another server's long query). Concurrent requests each get their
+    /// own connection.
+    func send(_ request: BridgeRequest, timeout: TimeInterval = 60) throws -> BridgeResponse {
         var connection = try takeIdle() ?? LineSocket(fd: try connectOrLaunch())
         var seconds = timeval(tv_sec: Int(timeout.rounded(.up)), tv_usec: 0)
         setsockopt(connection.fd, SOL_SOCKET, SO_RCVTIMEO, &seconds, socklen_t(MemoryLayout<timeval>.size))
         guard connection.write(line: try BridgeCoding.encoder.encode(request)) else {
             close(connection.fd)
-            throw CalendarError("The Apple Calendar MCP app stopped answering.")
+            throw CalendarError("The Apple Calendar MCP app stopped answering.", isAppSilent: true)
         }
         guard let line = connection.readLine() else {
             close(connection.fd)  // a late answer must not reach the next request
             throw CalendarError(
                 "The Apple Calendar MCP app stopped answering."
-                    + (request.isWrite ? " The change may have been made all the same: look before trying again (undo_change does not know it)." : ""))
+                    + (request.isWrite ? " The change may have been made all the same: look before trying again (undo_change does not know it)." : ""),
+                isAppSilent: true)
         }
         keep(connection)
         let response = try BridgeCoding.decoder.decode(BridgeResponse.self, from: line)
@@ -454,7 +509,7 @@ public final class BridgeClient: @unchecked Sendable {
     private func connectOrLaunch() throws -> Int32 {
         if let fd = try connect() { return fd }
         guard let launcher else {
-            throw CalendarError("The Apple Calendar MCP app is not running. Open it: it holds the Calendars permission.")
+            throw CalendarError("The Apple Calendar MCP app is not running. Open it: it holds the Calendars permission.", isAppSilent: true)
         }
         let first = lock.withLock {
             defer { launched = true }
@@ -467,16 +522,16 @@ public final class BridgeClient: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 0.2)
             if let fd = try connect() { return fd }
         }
-        throw CalendarError("The Apple Calendar MCP app did not start. Open it from Applications: it holds the Calendars permission.")
+        throw CalendarError("The Apple Calendar MCP app did not start. Open it from Applications: it holds the Calendars permission.", isAppSilent: true)
     }
 
     /// A verified connection, or nil when nobody listens.
     private func connect() throws -> Int32? {
+        var address = try LineSocket.address(socket.path)
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw CalendarError("Could not create a socket (errno \(errno)).") }
         var noSigPipe: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
-        var address = try LineSocket.address(socket.path)
         let result = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
         guard result == 0 else {
             close(fd)
@@ -526,7 +581,7 @@ public final class BridgeBackend: CalendarBackend, @unchecked Sendable {
     public func calendars() throws -> [CalendarInfo] { try client.send(.calendars).calendars ?? [] }
 
     public func events(from start: Date, to end: Date, calendarIDs: [String]?) throws -> [Event] {
-        try client.send(.events(start: start, end: end, calendarIDs: calendarIDs), timeout: 60).events ?? []
+        try client.send(.events(start: start, end: end, calendarIDs: calendarIDs)).events ?? []
     }
 
     public func event(_ ref: EventRef) throws -> Event? { try client.send(.event(ref)).event }
@@ -565,7 +620,7 @@ public final class BridgeBackend: CalendarBackend, @unchecked Sendable {
 
     public func reminderLists() throws -> [CalendarInfo] { try client.send(.reminderLists).calendars ?? [] }
 
-    public func reminders(_ query: ReminderQuery) throws -> [Reminder] { try client.send(.reminders(query), timeout: 60).reminders ?? [] }
+    public func reminders(_ query: ReminderQuery) throws -> [Reminder] { try client.send(.reminders(query)).reminders ?? [] }
 
     public func reminder(_ id: String) throws -> Reminder? { try client.send(.reminder(id)).reminder }
 

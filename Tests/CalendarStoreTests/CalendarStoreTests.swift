@@ -392,6 +392,32 @@ func event(_ id: String, _ title: String, _ start: Date, minutes: Int = 60, cale
         #expect(read.contains("stopped answering") && !read.contains("may have been made"))
     }
 
+    @Test func hostNoticesALostOrTakenSocket() throws {
+        let url = socketURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        func host() -> BridgeHost {
+            BridgeHost(
+                socket: url, backend: MemoryBackend(calendars: [work], calendar: paris), requirement: .anyProcessForTesting,
+                info: BridgeInfo(version: "test", pid: 1)) { _, _ in .approved }
+        }
+        let client = BridgeClient(socket: url, requirement: .anyProcessForTesting, launcher: nil)
+        let first = host(), second = host()
+        try first.start()
+        #expect(first.reach() == .reachable)
+        try second.start()
+        #expect(first.reach() == .takenOver && second.reach() == .reachable)
+        // Stopping the first leaves the second's socket alone.
+        first.stop()
+        #expect(client.isAppRunning)
+        try first.start()
+        first.stop()
+        #expect(second.reach() == .lost)
+        try second.restart()
+        #expect(second.reach() == .reachable && client.isAppRunning)
+        second.stop()
+        #expect(!client.isAppRunning)
+    }
+
     @Test func aRunningProgramCanVerifyItself() {
         #expect(PeerRequirement.canStillVerifySelf())
     }
