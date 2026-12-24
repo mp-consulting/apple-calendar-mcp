@@ -60,7 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.openApprovalWindow = { [weak self] in self?.showApprovals() }
         model.closeApprovalWindow = { [weak self] in self?.approvalPanel?.orderOut(nil) }
         model.start()
-        model.menuBarGroup = group
         group.start()
         syncGroup()
         if model.demo, let index = CommandLine.arguments.firstIndex(of: "--approval"), index + 1 < CommandLine.arguments.count,

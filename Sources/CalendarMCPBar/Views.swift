@@ -1,6 +1,5 @@
 import CalendarMCPKit
 import CalendarStore
-import MPMenuBarKit
 import SwiftUI
 
 // One surface, sections and rows (no stacked cards), the same look as Apple Mail MCP: Liquid Glass on the buttons over
@@ -850,18 +849,15 @@ struct SettingsTab: View {
         }
         SectionDivider()
         SectionHeader("App")
-        SettingRow("Show the next event in the menu bar") { Toggle("", isOn: $model.settings.showNextEventInMenuBar).labelsHidden() }
+        SettingRow("Show the next event in the menu bar", detail: "Not while it shares its icon with other apps.") {
+            Toggle("", isOn: $model.settings.showNextEventInMenuBar).labelsHidden()
+        }
         SettingRow("Check for updates every day") {
             Toggle("", isOn: $model.settings.checkForUpdates).labelsHidden().disabled(!model.updater.isEnabled)
         }
         SettingRow("Update installed skills with the app") { Toggle("", isOn: $model.settings.updateInstalledSkills).labelsHidden() }
         SettingRow("Open at login") {
             Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) })).labelsHidden()
-        }
-        if let group = model.menuBarGroup {
-            SettingRow("Share one icon with other MP Consulting apps") {
-                Toggle("", isOn: Binding(get: { group.isEnabled }, set: { group.isEnabled = $0 })).labelsHidden()
-            }
         }
         Text("Version \(model.updater.currentVersion?.description ?? CalendarMCPVersion.current)\(model.updaterLine)")
             .font(.caption).foregroundStyle(.tertiary)
@@ -968,16 +964,24 @@ struct WeekdayPicker: View {
 
 struct SettingRow<Control: View>: View {
     let title: String
+    /// What the setting covers, when the title cannot say it all.
+    var detail: String?
     @ViewBuilder var control: Control
 
-    init(_ title: String, @ViewBuilder control: () -> Control) {
+    init(_ title: String, detail: String? = nil, @ViewBuilder control: () -> Control) {
         self.title = title
+        self.detail = detail
         self.control = control()
     }
 
     var body: some View {
         HStack {
-            Text(title).font(.callout)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.callout)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer()
             control.toggleStyle(.switch).controlSize(.small)
         }

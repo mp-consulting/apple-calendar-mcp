@@ -4,7 +4,6 @@ import CalendarMCPKit
 import CalendarStore
 import EventKit
 import Foundation
-import MPMenuBarKit
 import Observation
 import ServiceManagement
 import UserNotifications
@@ -56,8 +55,6 @@ final class AgentModel {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var calendarRefresh: Task<Void, Never>?
     @ObservationIgnored private var calendarGeneration = 0
-    /// Set by the app delegate at launch; the Settings tab toggles grouping through it.
-    @ObservationIgnored var menuBarGroup: MenuBarGroup?
     var openApprovalWindow: (() -> Void)?
     var closeApprovalWindow: (() -> Void)?
 
