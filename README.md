@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/mp-consulting/apple-calendar-mcp/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mp-consulting/apple-calendar-mcp?include_prereleases"></a>
   <a href="https://github.com/mp-consulting/apple-calendar-mcp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mp-consulting/apple-calendar-mcp/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="macOS 14+, Apple silicon and Intel" src="https://img.shields.io/badge/macOS-14%2B%20%C2%B7%20universal-blue">
+  <img alt="macOS 15+, Apple silicon and Intel" src="https://img.shields.io/badge/macOS-15%2B%20%C2%B7%20universal-blue">
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-orange">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
   <a href="https://mcpservers.org/servers/mp-consulting/apple-calendar-mcp"><img alt="Listed on mcpservers.org" src="https://mcpservers.org/badge.svg"></a>
@@ -75,7 +75,7 @@ brew install --cask mp-consulting/tap/apple-calendar-mcp
 | `AppleCalendarMCP-x.y.z.dmg` | The menu bar app with the server inside: Calendar access, approvals, activity, skills, one-click setup. Required. |
 | `AppleCalendarMCP-x.y.z.mcpb` | The Claude app only: double-click to install the server as a Claude extension. It still needs the app above for Calendar access. |
 
-Both are notarized, signed with Developer ID, and run on Apple silicon and Intel Macs (macOS 14+). The server is also
+Both are notarized, signed with Developer ID, and run on Apple silicon and Intel Macs (macOS 15+). The server is also
 listed in the [MCP registry](https://registry.modelcontextprotocol.io) as `io.github.mp-consulting/apple-calendar-mcp`.
 
 Then:

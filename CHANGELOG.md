@@ -6,10 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **macOS 15 or later is required** (it was macOS 14): the MCP Swift SDK 1.0 needs it. 0.5.1 is the last version for
+  macOS 14.
+
 ### Fixed
 
 - Several calls waiting at once, for a busy app or for your OK, no longer hold up the rest of the server, such as the
-  remote connection's sign-in pages (on macOS 15 and later).
+  remote connection's sign-in pages.
 
 ## [0.5.1] - 2026-12-24
 

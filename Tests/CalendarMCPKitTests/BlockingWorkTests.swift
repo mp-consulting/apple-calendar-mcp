@@ -8,7 +8,6 @@ import Testing
 
 @Suite struct BlockingWorkTests {
     /// More calls waiting for the user than the shared pool has threads: other tasks still run.
-    @available(macOS 15, *)
     @Test func callsWaitingForApprovalLeaveTheServerRunning() async throws {
         let backend = StandardFixture.backend(now: now)
         let event = try #require(try backend.events(in: day(23), day(24)).first { $0.title == "Dentist" })

@@ -28,32 +28,39 @@ public enum CalendarMCPVersion {
 
 /// Binds a ``CalendarToolbox`` to an MCP `Server`.
 public enum CalendarMCPServer {
-    public static func make(toolbox: CalendarToolbox, watchInterval: TimeInterval = 30) async -> Server {
+    /// `clientName` names the client in the activity log, from what it said of itself.
+    public static func make(
+        toolbox: CalendarToolbox, watchInterval: TimeInterval = 30,
+        clientName: @escaping @Sendable (Implementation) -> String = { $0.title ?? $0.name }
+    ) async -> Server {
         let server = Server(
-            name: "apple-calendar",
-            version: CalendarMCPVersion.build,
-            title: "Apple Calendar",
+            info: Implementation(name: "apple-calendar", version: CalendarMCPVersion.build, title: "Apple Calendar"),
             instructions: CalendarToolbox.instructions,
             capabilities: .init(
                 prompts: .init(listChanged: false), resources: .init(subscribe: true, listChanged: false),
-                tools: .init(listChanged: false)))
-        await server.withMethodHandler(ListTools.self) { _ in
+                tools: .init(listChanged: false)),
+            // One client per session, named when it initializes: the 2026-07-28 revision has neither.
+            configuration: .handshake,
+            admissionCheck: { context in
+                if let client = context.clientInfo { toolbox.clientName = clientName(client) }
+            })
+        await server.setHandler(for: ListTools.self) { _, _ in
             ListTools.Result(tools: toolbox.listedDefinitions.map(\.tool))
         }
-        await server.withMethodHandler(CallTool.self) { params in
+        await server.setHandler(for: CallTool.self) { params, _ in
             await toolbox.call(params.name, arguments: params.arguments)
         }
         let resources = CalendarResources(toolbox: toolbox)
-        await server.withMethodHandler(ListResources.self) { _ in ListResources.Result(resources: resources.resources) }
-        await server.withMethodHandler(ReadResource.self) { params in try await resources.read(params.uri) }
-        await server.withMethodHandler(ResourceSubscribe.self) { params in
+        await server.setHandler(for: ListResources.self) { _, _ in ListResources.Result(resources: resources.resources) }
+        await server.setHandler(for: ReadResource.self) { params, _ in try await resources.read(params.uri) }
+        await server.setHandler(for: SubscribeToResource.self) { params, _ in
             try resources.subscribe(params.uri)
             await resources.prime(params.uri)  // remember the current state; changes from here on are news
-            return Empty()
+            return .init()
         }
-        await server.withMethodHandler(ResourceUnsubscribe.self) { params in
+        await server.setHandler(for: UnsubscribeFromResource.self) { params, _ in
             resources.unsubscribe(params.uri)
-            return Empty()
+            return .init()
         }
         // Nothing is read unless someone subscribed.
         Task { [weak server] in
@@ -64,8 +71,8 @@ public enum CalendarMCPServer {
                 }
             }
         }
-        await server.withMethodHandler(ListPrompts.self) { _ in ListPrompts.Result(prompts: toolbox.prompts) }
-        await server.withMethodHandler(GetPrompt.self) { params in
+        await server.setHandler(for: ListPrompts.self) { _, _ in ListPrompts.Result(prompts: toolbox.prompts) }
+        await server.setHandler(for: GetPrompt.self) { params, _ in
             try toolbox.prompt(named: params.name, arguments: params.arguments)
         }
         return server
@@ -91,11 +98,9 @@ public enum CalendarMCPServer {
             }
             return true
         })
-        try await server.start(transport: transport) { clientInfo, _ in
-            toolbox.clientName = clientInfo.title ?? clientInfo.name
-        }
-        await server.waitUntilCompleted()
-        toolbox.activity?.flush()
+        defer { toolbox.activity?.flush() }
+        try await server.start(transport: transport)
+        try await server.waitUntilFinished()
     }
 }
 

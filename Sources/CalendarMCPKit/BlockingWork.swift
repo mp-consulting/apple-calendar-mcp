@@ -5,16 +5,11 @@ import Dispatch
 /// none for the rest of the server, its HTTP requests and sign-in pages included.
 enum BlockingWork {
     static func run<T: Sendable>(_ work: @Sendable () async throws -> T) async rethrows -> T {
-        if #available(macOS 15, *) {
-            return try await withTaskExecutorPreference(BlockingExecutor.shared) { try await work() }
-        }
-        // macOS 14 cannot choose the threads a task runs on.
-        return try await work()
+        try await withTaskExecutorPreference(BlockingExecutor.shared) { try await work() }
     }
 }
 
 /// Dispatch adds threads (64 at most) while others are blocked.
-@available(macOS 15, *)
 private final class BlockingExecutor: TaskExecutor {
     static let shared = BlockingExecutor()
     private let queue = DispatchQueue(label: "apple-calendar-mcp.blocking", qos: .userInitiated, attributes: .concurrent)
