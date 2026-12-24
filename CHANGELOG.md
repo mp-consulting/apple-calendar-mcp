@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
 ### Fixed
 
 - Remote access could show no calendars and no events until the app was restarted, while local connections saw them
@@ -167,7 +169,8 @@ The first release.
 - CI on every push and pull request; the release workflow (signed, notarized DMG and Claude extension, MCP
   registry).
 
-[Unreleased]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/mp-consulting/apple-calendar-mcp/compare/v0.3.0...v0.4.0
