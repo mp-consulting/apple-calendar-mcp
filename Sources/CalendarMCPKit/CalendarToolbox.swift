@@ -31,7 +31,7 @@ public struct ToolDefinition: Sendable {
         idempotent: Bool = false, guardsChanges: Bool? = nil, run: @escaping @Sendable (Arguments) async throws -> ToolReply
     ) {
         tool = Tool(
-            name: name, title: title, description: description, inputSchema: schema,
+            name: name, description: description, inputSchema: schema, title: title,
             annotations: .init(
                 title: title, readOnlyHint: kind == .read, destructiveHint: kind == .read ? nil : destructive,
                 idempotentHint: kind == .read ? nil : idempotent, openWorldHint: false))
@@ -374,7 +374,7 @@ public final class CalendarToolbox: @unchecked Sendable {
         let started = Date()
         let activity = logged ? self.activity : nil
         guard let definition = listed.byName[name] else {
-            return .init(content: [.text(text: "Unknown tool \(name)", annotations: nil, _meta: nil)], isError: true)
+            return .init(content: [.text("Unknown tool \(name)")], isError: true)
         }
         // A line now, so a call that hangs (or a server that dies) still shows up, and with which tool.
         let entryID = UUID()
@@ -405,6 +405,6 @@ public final class CalendarToolbox: @unchecked Sendable {
         activity?.append(ActivityEntry(
             id: entryID, date: started, pid: pid, client: clientName, tool: name, ok: ok,
             milliseconds: Int(Date().timeIntervalSince(started) * 1000), summary: Render.truncate(summary, 160), isWrite: isWrite, links: links))
-        return .init(content: [.text(text: text, annotations: nil, _meta: nil)], isError: ok ? nil : true)
+        return .init(content: [.text(text)], isError: !ok)
     }
 }
